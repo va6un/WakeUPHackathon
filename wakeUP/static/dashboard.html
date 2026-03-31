@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>wakeUP - Dashboard</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+    body {
+      margin: 0; font-family: 'Inter', sans-serif;
+      background: #0f1015; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    
+    /* Navigation Bar */
+    .nav {
+      background: rgba(26, 28, 35, 0.9); padding: 15px 30px; border-bottom: 1px solid #2d3748;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 700; font-size: 1.2rem; display: flex; align-items: center; gap: 8px;}
+    .user-info { display: flex; gap: 15px; align-items: center; font-size: 0.9rem; }
+    .badge { padding: 4px 10px; border-radius: 12px; font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    .logout { background: transparent; border: 1px solid #ef4444; color: #ef4444; padding: 6px 15px; border-radius: 6px; cursor: pointer; transition: 0.2s;}
+    .logout:hover { background: #ef4444; color: #fff;}
+
+    /* Main Grid Layout */
+    .container {
+      display: flex; flex: 1; overflow: hidden;
+    }
+    
+    /* Dynamic Views */
+    #guest-view, #staff-view, #responder-view { display: none; padding: 40px; flex: 1; overflow-y: auto;}
+    
+    /* Guest View */
+    .red-dashboard {
+      background: radial-gradient(circle at center, #2e1a1a, #150f0f);
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .sos-btn {
+      width: 200px; height: 200px; border-radius: 50%; border: none; margin-top: 50px;
+      background: linear-gradient(135deg, #ef4444, #991b1b); color: white; font-size: 2.5rem; font-weight: 800; cursor: pointer;
+      box-shadow: 0 0 40px rgba(239, 68, 68, 0.4); transition: 0.2s;
+    }
+    .sos-btn:hover { transform: scale(1.05); }
+    .sos-btn:active { transform: scale(0.95); }
+
+    /* Unified Chat Widget */
+    #chat-window {
+      width: 350px; background: #1a1c23; border-left: 1px solid #2d3748;
+      display: none; flex-direction: column;
+    }
+    .chat-header { padding: 20px; border-bottom: 1px solid #2d3748; font-weight: 600; background: #222530;}
+    .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px;}
+    .msg { padding: 12px 16px; border-radius: 12px; max-width: 80%; font-size: 0.95rem; line-height: 1.4; word-break: break-word; }
+    .msg.self { background: #3b82f6; color: white; align-self: flex-end; border-bottom-right-radius: 2px;}
+    .msg.other { background: #2d3748; align-self: flex-start; border-bottom-left-radius: 2px;}
+    
+    .chat-input { display: flex; padding: 15px; border-top: 1px solid #2d3748; background: #1a1c23;}
+    .chat-input input { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f1015; color: white; outline: none;}
+    .chat-input button { padding: 0 20px; margin-left: 10px; border-radius: 8px; border: none; background: #3b82f6; color: white; cursor: pointer; font-weight: 600;}
+
+    /* List styling for staff/responder */
+    .inc-card { background: #1a1c23; padding: 20px; border-radius: 12px; border: 1px solid #2d3748; margin-bottom: 15px; cursor: pointer; transition: 0.2s;}
+    .inc-card:hover { border-color: #60a5fa; transform: translateY(-2px);}
+  </style>
+</head>
+<body>
+
+  <div class="nav">
+    <div class="brand">🛡️ wakeUP Space</div>
+    <div class="user-info">
+      <span id="user-display">User</span>
+      <span class="badge" id="role-badge">Role</span>
+      <button class="logout" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <!-- Evacuation Modal -->
+  <div id="evac-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(220, 38, 38, 0.95); z-index: 9999; flex-direction: column; align-items: center; justify-content: center; text-align: center; border: 15px solid #7f1d1d; box-sizing: border-box;">
+    <h1 style="color: white; font-size: 5rem; margin: 0; text-transform: uppercase; animation: blink 1s infinite;">⚠️ EVACUATE NOW ⚠️</h1>
+    <p style="color: white; font-size: 1.8rem; max-width: 800px; margin-top: 20px; font-weight: bold;">A mandatory evacuation order has been issued. Leave the building immediately and proceed to the nearest assembly point.</p>
+  </div>
+  <style>@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }</style>
+
+  <div class="container">
+    <!-- View 1: GUEST -->
+    <div id="guest-view" class="red-dashboard">
+      <div id="guest-sos-form" style="display: flex; flex-direction: column; align-items: center; width: 100%;">
+        <h1 style="color: #ef4444;">Guest Emergency Request</h1>
+        <p style="color: #fca5a5;">Tap the button below to open a private incident room with staff instantly.</p>
+        <select id="guest-type" style="padding: 12px; border-radius: 8px; background: rgba(255,255,255,0.1); color: white; border: 1px solid #451a1a; margin-top: 20px; width: 300px;">
+          <option style="background: #150f0f;" value="medical">Medical Check</option>
+          <option style="background: #150f0f;" value="security">Help Required</option>
+        </select>
+        <input type="text" id="guest-loc" placeholder="Your Location/Room" style="padding: 12px; border-radius: 8px; background: rgba(255,255,255,0.1); color: white; border: 1px solid #451a1a; margin-top: 10px; width: 300px; box-sizing: border-box;">
+        <button class="sos-btn" onclick="triggerGuestSOS()">SOS</button>
+      </div>
+      <div id="guest-active-incident" style="display: none; flex-direction: column; align-items: center; width: 100%;">
+      </div>
+    </div>
+
+    <!-- View 2: STAFF -->
+    <div id="staff-view">
+      <h2>Active Hotel Incidents</h2>
+      <p style="color: #94a3b8; margin-top: -10px;">Select an incident below to join its chat room and triage.</p>
+      <div id="staff-incidents-list">
+        <!-- populated dynamically if we had a GET /api/incidents endpoint, for now mock it or let them wait -->
+        <p style="color: #64748b; font-style: italic;">Monitoring real-time streams...</p>
+      </div>
+    </div>
+
+    <!-- View 3: RESPONDER -->
+    <div id="responder-view">
+      <h2 style="color: #f59e0b;">First-Responder View</h2>
+      <div style="background: url('https://www.transparenttextures.com/patterns/black-scales.png'); padding: 60px; border: 2px dashed #f59e0b; border-radius: 15px; text-align: center;">
+        <h3 style="color: #f59e0b;">Tactical Map Interface (Simulated)</h3>
+        <button style="padding: 15px 30px; background: #ef4444; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 15px;" onclick="toggleEvacuation(true)">BROADCAST EVACUATION ORDER</button>
+        <button style="padding: 10px 20px; background: transparent; color: #ef4444; border: 1px solid #ef4444; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 15px;" onclick="toggleEvacuation(false)">CANCEL ORDER</button>
+      </div>
+      <h3 style="color: #e2e8f0; margin-top: 40px;">Live Incidents Feed</h3>
+      <div id="responder-incidents-list">
+        <p style="color: #64748b; font-style: italic;">Monitoring real-time streams...</p>
+      </div>
+    </div>
+
+    <!-- Chat Sidebar (Active for current room) -->
+    <div id="chat-window">
+      <div class="chat-header">
+        Incident Room <span id="chat-room-id">--</span>
+      </div>
+      <div class="chat-messages" id="msgs"></div>
+      <div class="chat-input">
+        <input type="text" id="chat-input-box" placeholder="Type a message..." onkeypress="if(event.key === 'Enter') sendMsg()">
+        <button onclick="sendMsg()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Authentication Check
+    const role = sessionStorage.getItem('role');
+    const userId = sessionStorage.getItem('user_id');
+    const username = sessionStorage.getItem('username');
+
+    if (!role || !userId) {
+      window.location.href = 'login.html';
+    }
+
+    // UI Setup
+    document.getElementById('user-display').textContent = username;
+    const badge = document.getElementById('role-badge');
+    badge.textContent = role;
+
+    if (role === 'guest') {
+      document.getElementById('guest-view').style.display = 'flex';
+      badge.style.background = 'rgba(239, 68, 68, 0.2)';
+      badge.style.color = '#fca5a5';
+    } else if (role === 'staff') {
+      document.getElementById('staff-view').style.display = 'block';
+      badge.style.background = 'rgba(59, 130, 246, 0.2)';
+      badge.style.color = '#93c5fd';
+    } else if (role === 'responder') {
+      document.getElementById('responder-view').style.display = 'block';
+      badge.style.background = 'rgba(245, 158, 11, 0.2)';
+      badge.style.color = '#fcd34d';
+    }
+
+    function logout() {
+      sessionStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    // Chat Mechanics
+    let ws = null;
+    let currentIncidentId = null;
+
+    function joinRoom(id) {
+      currentIncidentId = id;
+      document.getElementById('chat-window').style.display = 'flex';
+      document.getElementById('chat-room-id').textContent = id;
+      document.getElementById('msgs').innerHTML = ''; // Clear old
+
+      if(ws) ws.close();
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = protocol + '//' + window.location.host + '/chat/' + id;
+      
+      ws = new WebSocket(wsUrl);
+      
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (Array.isArray(data)) {
+          // History payload
+          data.forEach(m => renderMsg(m));
+        } else {
+          // Live message
+          renderMsg(data);
+        }
+      };
+    }
+
+    function renderMsg(msgObj) {
+      const msgs = document.getElementById('msgs');
+      const div = document.createElement('div');
+      const isSelf = msgObj.sender_id == userId;
+      div.className = 'msg ' + (isSelf ? 'self' : 'other');
+      
+      const senderName = isSelf ? 'You' : (msgObj.username || `User ${msgObj.sender_id}`);
+      const senderRole = isSelf ? role.toUpperCase() : (msgObj.role ? msgObj.role.toUpperCase() : 'UNKNOWN');
+      const labelHtml = `<div style="font-size: 0.70rem; font-weight: bold; margin-bottom: 5px; opacity: 0.7;">${senderName} &bull; ${senderRole}</div>`;
+      
+      div.innerHTML = labelHtml + msgObj.content;
+      msgs.appendChild(div);
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    function sendMsg() {
+      const input = document.getElementById('chat-input-box');
+      if(input.value.trim() !== '' && ws) {
+        ws.send(JSON.stringify({
+          sender_id: userId,
+          username: username,
+          role: role,
+          content: input.value
+        }));
+        input.value = '';
+      }
+    }
+
+    // Guest Specific Logic
+    async function triggerGuestSOS() {
+      const type = document.getElementById('guest-type').value;
+      const loc = document.getElementById('guest-loc').value || "Unknown Room";
+      try {
+        const res = await fetch('/sos', {
+           method: 'POST', 
+           headers: {'Content-Type': 'application/json'},
+           body: JSON.stringify({ type: type, location: loc, user_id: userId })
+        });
+        const data = await res.json();
+        if(data.status === 'success') {
+          fetchGuestIncidents();
+        }
+      } catch(e) {
+        alert("Failed to connect to network.");
+      }
+    }
+
+    // Fetch incidents list for Staff and Responders
+    async function fetchIncidents() {
+      if (role === 'guest') return;
+      try {
+        const res = await fetch('/api/incidents');
+        const incidents = await res.json();
+        
+        let html = '';
+        if (incidents.length === 0) {
+          html = '<p style="color: #64748b; font-style: italic;">No active incidents.</p>';
+        } else {
+          incidents.forEach(inc => {
+            let resolveBtnHtml = '';
+            if (role === 'responder' || role === 'staff') {
+              resolveBtnHtml = `<button onclick="resolveIncident(event, ${inc.id})" style="margin-top: 10px; padding: 6px 12px; background: transparent; color: #ef4444; border: 1px solid #ef4444; border-radius: 6px; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='#ef4444'; this.style.color='white';" onmouseout="this.style.background='transparent'; this.style.color='#ef4444';">Mark Resolved</button>`;
+            }
+
+            html += `<div class="inc-card" onclick="joinRoom(${inc.id})">
+                       <div style="color: #60a5fa; font-weight: bold; margin-bottom: 5px;">Incident #${inc.id}</div>
+                       <div style="color: white;">${inc.title}</div>
+                       <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 8px;">Status: ${inc.status}</div>
+                       ${resolveBtnHtml}
+                     </div>`;
+          });
+        }
+        
+        const staffList = document.getElementById('staff-incidents-list');
+        if (staffList) staffList.innerHTML = html;
+
+        const respList = document.getElementById('responder-incidents-list');
+        if (respList) respList.innerHTML = html;
+      } catch (e) {
+        console.error("Failed fetching incidents", e);
+      }
+    }
+
+    async function resolveIncident(e, id) {
+      e.stopPropagation(); // Prevent joining the room when clicking resolve
+      if (!confirm("Are you sure you want to mark this incident as resolved?")) return;
+      try {
+        await fetch(`/api/incidents/${id}/resolve`, { method: 'POST' });
+        if (currentIncidentId == id) {
+          document.getElementById('chat-window').style.display = 'none'; // Close chat room if open
+        }
+        fetchIncidents(); // Immediately refresh the list
+      } catch (err) {
+        console.error("Failed to resolve incident", err);
+      }
+    }
+
+    if (role === 'staff' || role === 'responder') {
+      fetchIncidents();
+      setInterval(fetchIncidents, 3000);
+    }
+
+    async function fetchGuestIncidents() {
+      if (role !== 'guest') return;
+      try {
+        const res = await fetch(`/api/guest/incidents/${userId}`);
+        const incidents = await res.json();
+        
+        if (incidents.length > 0) {
+          const inc = incidents[0];
+          document.getElementById('guest-sos-form').style.display = 'none';
+          document.getElementById('guest-active-incident').style.display = 'flex';
+          document.getElementById('guest-active-incident').innerHTML = `
+            <h1 style="color: #ef4444;">Help is on the way</h1>
+            <p style="color: #fca5a5;">Your incident has been created and staff are notified.</p>
+            <div class="inc-card" style="margin-top: 30px; width: 300px; text-align: center; border-color: #ef4444;" onclick="joinRoom(${inc.id})">
+               <div style="color: #ef4444; font-weight: bold; margin-bottom: 5px;">Incident #${inc.id}</div>
+               <div style="color: white;">${inc.title}</div>
+               <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 8px;">Status: ${inc.status}</div>
+               <button style="margin-top: 15px; padding: 10px 20px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer;">View Chat Room</button>
+            </div>
+          `;
+          if (currentIncidentId !== inc.id) {
+            joinRoom(inc.id);
+          }
+        } else {
+          document.getElementById('guest-sos-form').style.display = 'flex';
+          document.getElementById('guest-active-incident').style.display = 'none';
+          
+          if (currentIncidentId) {
+            document.getElementById('chat-window').style.display = 'none';
+            currentIncidentId = null;
+            if(ws) ws.close();
+            alert("Your incident was marked as resolved and safely closed!");
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    if (role === 'guest') {
+      fetchGuestIncidents();
+      setInterval(fetchGuestIncidents, 3000);
+    }
+
+    // Global Evacuation Sync
+    async function toggleEvacuation(active) {
+      if (!confirm(active ? 'Broadcast mandatory evacuation to ALL users?' : 'Cancel evacuation order?')) return;
+      try {
+        await fetch('/api/evacuation', { 
+          method: 'POST', 
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({active: active})
+        });
+        checkEvacuation();
+      } catch(e) {}
+    }
+
+    async function checkEvacuation() {
+      if (role === 'responder') return; // Responders are exempt from the lock screen
+      try {
+        const res = await fetch('/api/evacuation-status');
+        const data = await res.json();
+        const modal = document.getElementById('evac-modal');
+        if (data.active) {
+          modal.style.display = 'flex';
+        } else {
+          modal.style.display = 'none';
+        }
+      } catch (e) {}
+    }
+    
+    checkEvacuation();
+    setInterval(checkEvacuation, 2000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>wakeUP - Sign Up</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+    body {
+      margin: 0; font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top right, #1f2235, #0f1015);
+      color: #e2e8f0; display: flex; align-items: center; justify-content: center; height: 100vh;
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 20px;
+      padding: 40px; width: 100%; max-width: 400px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    h2 { margin: 0 0 30px; font-weight: 700; text-align: center; }
+    input, select, button {
+      width: 100%; padding: 14px; margin-bottom: 20px; border-radius: 10px;
+      border: 1px solid #334155; background: rgba(0,0,0,0.2); color: white;
+      font-family: inherit; font-size: 1rem; box-sizing: border-box; transition: all 0.3s;
+    }
+    input:focus, select:focus { border-color: #60a5fa; outline: none; background: rgba(0,0,0,0.4); }
+    button {
+      background: #60a5fa; color: #0f1015; font-weight: 700; border: none; cursor: pointer;
+    }
+    button:hover { background: #3b82f6; transform: translateY(-2px); }
+    .footer { text-align: center; font-size: 0.9rem; color: #94a3b8; }
+    .footer a { color: #60a5fa; text-decoration: none; }
+    .error { color: #ef4444; font-size: 0.9rem; text-align: center; margin-bottom: 15px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h2>Join wakeUP</h2>
+    <div id="errorMsg" class="error">Error message</div>
+    
+    <input type="text" id="username" placeholder="Username" required>
+    <input type="password" id="password" placeholder="Password" required>
+    <select id="role">
+      <option value="guest">Guest</option>
+      <option value="staff">Staff</option>
+      <option value="responder">First-Responder</option>
+    </select>
+    
+    <button onclick="signup()">Create Account</button>
+    <div class="footer">Already have an account? <a href="login.html">Login</a></div>
+  </div>
+
+  <script>
+    async function signup() {
+      const u = document.getElementById('username').value;
+      const p = document.getElementById('password').value;
+      const r = document.getElementById('role').value;
+      const err = document.getElementById('errorMsg');
+      
+      try {
+        const res = await fetch('/signup', {
+          method: 'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({username: u, password: p, role: r})
+        });
+        const data = await res.json();
+        
+        if (data.status === "User created") {
+          window.location.href = 'login.html';
+        } else {
+          err.style.display = 'block';
+          err.textContent = data.message || "Failed to create account";
+        }
+      } catch(e) {
+        err.style.display = 'block';
+        err.textContent = "Server connection error.";
+      }
+    }
+  </script>
+</body>
+</html>

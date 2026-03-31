@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>wakeUP - SOS</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at center, #1a1a2e, #0f0f1a);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 40px;
+      text-align: center;
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      width: 90%;
+      max-width: 400px;
+    }
+    h1 { margin-top: 0; font-weight: 800; font-size: 2rem; }
+    p { color: #a0a0b0; margin-bottom: 30px; }
+    
+    .sos-button {
+      position: relative;
+      overflow: hidden;
+      background: #1a1a2e; /* Base dark color when not active */
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      border: 4px solid #ff3366;
+      color: white;
+      font-size: 2.2rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(255, 51, 102, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+      transition: transform 0.1s;
+      /* Remove default touch highlight */
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .sos-button .btn-text {
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* The visual progress indicator */
+    .sos-button .progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(135deg, #ff3366, #cc0033);
+      transition: height 0s linear; /* Snap back when let go */
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Active holding state */
+    .sos-button.holding .progress {
+      height: 100%;
+      transition: height 3s linear; /* Smooth fill over 3s */
+    }
+
+    .sos-button:active {
+      transform: scale(0.95);
+    }
+    
+    .instruction {
+      font-size: 0.9rem; 
+      margin-top: 20px; 
+      color: #ff88a0; 
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      animation: pulseText 2s infinite;
+    }
+    
+    @keyframes pulseText {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+
+    select, input {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(0,0,0,0.2);
+      color: white;
+      font-family: inherit;
+      box-sizing: border-box;
+    }
+    select option { background: #1a1a2e; }
+    #status {
+      margin-top: 20px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .success { color: #4CAF50; }
+    .error { color: #ff3366; }
+  </style>
+</head>
+<body>
+
+  <div class="glass-panel">
+    <h1>Emergency SOS</h1>
+    
+    <select id="type">
+      <option value="medical">Medical Emergency</option>
+      <option value="security">Security Issue</option>
+      <option value="fire">Fire / Smoke</option>
+      <option value="other">Other</option>
+    </select>
+    
+    <input type="text" id="location" placeholder="E.g. Room 402, Main Lobby" required>
+    
+    <button class="sos-button" id="sosBtn">
+      <div class="progress"></div>
+      <span class="btn-text">SOS</span>
+    </button>
+    <div class="instruction">Hold for 3 seconds</div>
+    
+    <div id="status">Incident reported successfully. Help is on the way.</div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('sosBtn');
+    const typeInput = document.getElementById('type');
+    const locationInput = document.getElementById('location');
+    const statusEl = document.getElementById('status');
+    const btnText = document.querySelector('.btn-text');
+    
+    let holdTimer;
+    let isTriggered = false;
+
+    function startHold(e) {
+      if (e.cancelable) e.preventDefault(); // Prevent text selection behavior
+      if (isTriggered) return;
+
+      if (!locationInput.value) {
+        statusEl.textContent = "Please provide your location first.";
+        statusEl.className = "error";
+        statusEl.style.opacity = 1;
+        return;
+      }
+      
+      statusEl.style.opacity = 0;
+      btn.classList.add('holding');
+      btnText.textContent = "Hold...";
+      
+      // Start 3 second timer
+      holdTimer = setTimeout(() => {
+        triggerSOS();
+      }, 3000);
+    }
+
+    function cancelHold(e) {
+      if (e.cancelable) e.preventDefault();
+      if (isTriggered) return;
+      
+      clearTimeout(holdTimer);
+      btn.classList.remove('holding');
+      btnText.textContent = "SOS";
+    }
+
+    // Desktop support
+    btn.addEventListener('mousedown', startHold);
+    btn.addEventListener('mouseup', cancelHold);
+    btn.addEventListener('mouseleave', cancelHold);
+    
+    // Touch support for Mobile browsers
+    btn.addEventListener('touchstart', startHold, {passive: false});
+    btn.addEventListener('touchend', cancelHold, {passive: false});
+
+    async function triggerSOS() {
+      isTriggered = true;
+      btn.classList.remove('holding');
+      
+      const type = typeInput.value;
+      const location = locationInput.value;
+      
+      try {
+        const response = await fetch('/sos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, location })
+        });
+        
+        if (response.ok) {
+          statusEl.textContent = "Incident reported successfully. Help is on the way.";
+          statusEl.className = "success";
+          statusEl.style.opacity = 1;
+          
+          btn.style.background = '#4CAF50';
+          btn.style.borderColor = '#4CAF50';
+          btnText.textContent = "SENT!";
+          document.querySelector('.progress').style.display = 'none';
+
+          // Reset everything after 5 seconds to be ready for another alert
+          setTimeout(() => {
+             isTriggered = false;
+             statusEl.style.opacity = 0;
+             btn.style.background = '#1a1a2e';
+             btn.style.borderColor = '#ff3366';
+             btnText.textContent = "SOS";
+             document.querySelector('.progress').style.display = 'block';
+          }, 5000);
+        } else {
+           throw new Error('Server error');
+        }
+      } catch (err) {
+        isTriggered = false;
+        statusEl.textContent = "Failed to send alert. Retrying in person.";
+        statusEl.className = "error";
+        statusEl.style.opacity = 1;
+        btnText.textContent = "SOS";
+      }
+    }
+  </script>
+</body>
+</html>
